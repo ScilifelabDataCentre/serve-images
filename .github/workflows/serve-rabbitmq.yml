@@ -1,0 +1,70 @@
+name: serve-rabbitmq workflow
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "serve-rabbitmq/**"
+      - ".github/workflows/serve-rabbitmq.yml"
+  pull_request:
+    paths:
+      - "serve-rabbitmq/**"
+      - ".github/workflows/serve-rabbitmq.yml"
+  workflow_dispatch:
+
+jobs:
+  build_scan_publish:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: '${{ github.workflow }} @ ${{ github.ref }}'
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build image
+        run: |
+          docker build --pull --platform linux/amd64 \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            -t test-image ./serve-rabbitmq
+
+      - name: Report vulnerability findings
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: test-image
+          scanners: vuln
+          format: table
+          severity: HIGH,CRITICAL
+          timeout: 30m0s
+          exit-code: '0'
+
+      - name: Image tags
+        if: github.ref == 'refs/heads/main' && github.repository == 'scilifelabdatacentre/serve-images'
+        id: meta
+        uses: docker/metadata-action@v6.2.0
+        with:
+          images: ghcr.io/scilifelabdatacentre/serve-rabbitmq
+          tags: |
+            type=raw,value={{date 'YYMMDD-HHmm' tz='Europe/Stockholm'}}
+            type=raw,value=latest
+
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/main' && github.repository == 'scilifelabdatacentre/serve-images'
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish the scanned image
+        if: github.ref == 'refs/heads/main' && github.repository == 'scilifelabdatacentre/serve-images'
+        env:
+          PUBLISH_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            docker tag test-image "$tag"
+            docker push "$tag"
+          done <<< "$PUBLISH_TAGS"

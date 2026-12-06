@@ -101,21 +101,21 @@ jobs:
 
       - name: Docker meta
         id: meta
-        uses: docker/metadata-action@v6
+        uses: docker/metadata-action@v6.2.0
         with:
           images: ghcr.io/scilifelabdatacentre/${{ github.event.inputs.serveImageName }}
           tags: |
             type=raw,value=pr-dev-{{date 'YYMMDD-HHmm' tz='Europe/Stockholm'}}
 
       - name: Login to GHCR
-        uses: docker/login-action@v3
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{github.actor}}
           password: ${{secrets.GITHUB_TOKEN}}
 
       - name: Publish image to GHCR
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@v7.4.0
         with:
           file: ./${{ env.IMAGE_DIR }}/Dockerfile
           context: ./${{ env.IMAGE_DIR }}

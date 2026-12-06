@@ -80,21 +80,21 @@ jobs:
 
       - name: Docker meta
         id: meta
-        uses: docker/metadata-action@v4
+        uses: docker/metadata-action@v6.2.0
         with:
           images: ghcr.io/scilifelabdatacentre/serve-jupyterlab-datascience
           tags: |
             type=raw,value={{date 'YYMMDD-HHmm' tz='Europe/Stockholm'}}
 
       - name: Login to GHCR
-        uses: docker/login-action@v1
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{github.actor}}
           password: ${{secrets.GITHUB_TOKEN}}
 
       - name: Publish image to GHCR
-        uses: docker/build-push-action@v3
+        uses: docker/build-push-action@v7.4.0
         with:
           file: ./serve-jupyterlab-datascience/Dockerfile
           context: ./serve-jupyterlab-datascience
