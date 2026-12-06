@@ -32,9 +32,7 @@ jobs:
 
       - name: Build test image
         run: |
-            cp ./serve-jupyterlab-tests/basic.ipynb ./serve-jupyterlab-minimal/
-            docker build -t test-image -f ./serve-jupyterlab-minimal/Dockerfile.test ./serve-jupyterlab-minimal
-            rm ./serve-jupyterlab-minimal/basic.ipynb
+            docker build --pull -t test-image ./serve-jupyterlab-minimal
 
       - name: Display all HIGH vulnerabilities using Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -60,8 +58,8 @@ jobs:
         env:
           IMAGE_NAME: test-image
         run: | 
-          pip install -r ./serve-jupyterlab-tests/requirements.txt
-          python3 -m pytest ./serve-jupyterlab-tests
+          pip install -r ./serve-jupyterlab-minimal/tests/requirements.txt
+          python3 -m pytest ./serve-jupyterlab-minimal/tests
 
   push: 
     if: | 
@@ -101,6 +99,7 @@ jobs:
           file: ./serve-jupyterlab-minimal/Dockerfile
           context: ./serve-jupyterlab-minimal
           push: true
+          pull: true
           build-args: version=${{ github.ref_name }}
           tags: |
             ${{ steps.meta.outputs.tags }}
