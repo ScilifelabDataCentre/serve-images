@@ -1,0 +1,67 @@
+name: Serve-MLflow PostgreSQL workflow
+
+on:
+  push:
+    paths:
+      - "serve-mlflow-postgresql/**"
+      - ".github/workflows/serve-mlflow-postgresql.yml"
+  workflow_dispatch:
+
+jobs:
+  build_test_publish:
+    runs-on: ubuntu-latest
+    concurrency:
+      group: '${{ github.workflow }} @ ${{ github.ref }}'
+      cancel-in-progress: true
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Build the candidate
+        run: docker build --pull --no-cache --platform linux/amd64 -t test-image ./serve-mlflow-postgresql
+
+      - name: Test PostgreSQL startup and persistent data
+        env:
+          POSTGRES_IMAGE: test-image
+        run: bash ./serve-mlflow-postgresql/tests/smoke.sh
+
+      - name: Scan for high and critical vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: test-image
+          scanners: vuln
+          format: table
+          severity: HIGH,CRITICAL
+          timeout: 30m0s
+          exit-code: '0'
+
+      - name: Image tags
+        if: github.ref == 'refs/heads/main' && github.repository == 'scilifelabdatacentre/serve-images'
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/scilifelabdatacentre/serve-mlflow-postgresql
+          tags: |
+            type=raw,value={{date 'YYMMDD-HHmm' tz='Europe/Stockholm'}}
+            type=raw,value=latest
+
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/main' && github.repository == 'scilifelabdatacentre/serve-images'
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish the exact tested image
+        if: github.ref == 'refs/heads/main' && github.repository == 'scilifelabdatacentre/serve-images'
+        env:
+          PUBLISH_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            docker tag test-image "$tag"
+            docker push "$tag"
+          done <<< "$PUBLISH_TAGS"
