@@ -190,7 +190,7 @@ def _execute(ws, code, timeout=90):
         kind = message.get("msg_type", message.get("header", {}).get("msg_type"))
         if kind == "error":
             pytest.fail(str(message["content"]))
-        if kind == "stream":
+        if kind == "stream" and message["content"]["name"] == "stdout":
             output.append(message["content"]["text"])
         if kind == "status" and message["content"]["execution_state"] == "idle":
             return "".join(output)

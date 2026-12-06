@@ -62,8 +62,8 @@ jobs:
         env:
           IMAGE_NAME: test-image
         run: |
-          pip install -r ./batch-tests/requirements.txt
-          VSCODE_IMAGE=test-image python3 -m pytest ./batch-tests/test_vscode_contract.py
+          pip install -r ./serve-vscode/requirements.txt
+          python3 -m pytest ./serve-vscode/test_vscode.py
 
   push:
     if: |

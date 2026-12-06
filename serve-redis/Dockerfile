@@ -2,6 +2,8 @@ FROM redis:7.2.17-bookworm@sha256:8ee762cfc4d740ebe5f1371b108487a129cf5fd68b4015
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 LABEL org.opencontainers.image.source=https://github.com/scilifelabdatacentre/serve-images
 # Use the official released Redis binaries and current Debian security packages.
+# Upgrade vendor packages to include available security fixes.
+# hadolint ignore=DL3005
 RUN apt-get update \
     && DEBIAN_FRONTEND=noninteractive apt-get dist-upgrade --yes \
     && rm -rf /var/lib/apt/lists/* \

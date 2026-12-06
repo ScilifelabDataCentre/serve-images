@@ -2,6 +2,8 @@ FROM ubuntu:24.04@sha256:168a88cc61bdd95c8f871e3903d4e0a525e340c2b28a70dadd6d150
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 ARG TARGETARCH
 LABEL org.opencontainers.image.source=https://github.com/scilifelabdatacentre/serve-images
+# Upgrade vendor packages to include available security fixes.
+# hadolint ignore=DL3005
 RUN test "$TARGETARCH" = amd64 \
     && apt-get update && DEBIAN_FRONTEND=noninteractive apt-get dist-upgrade --yes \
     && DEBIAN_FRONTEND=noninteractive apt-get install --yes --no-install-recommends ca-certificates curl git python3 python3-pip python3-venv libatomic1 \

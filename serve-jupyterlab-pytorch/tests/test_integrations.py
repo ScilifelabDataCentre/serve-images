@@ -95,8 +95,7 @@ def services():
             finally:
                 instance.remove(force=True, v=True)
 
-        run(
-            """
+        run("""
 import os, time, requests
 urls=[os.environ['MLFLOW_S3_ENDPOINT_URL']+'/minio/health/ready', os.environ['MLFLOW_TRACKING_URI']+'/health']
 for url in urls:
@@ -107,8 +106,7 @@ for url in urls:
         except requests.RequestException: pass
         time.sleep(1)
     else: raise RuntimeError('Service readiness timed out: '+url)
-"""
-        )
+""")
         yield run
     finally:
         for server in reversed(servers):
@@ -118,8 +116,7 @@ for url in urls:
 
 
 def test_s3_clients_and_mlflow_against_deployed_versions(services):
-    output = services(
-        """
+    output = services("""
 import io, os, pathlib, tempfile, uuid
 import boto3, mlflow, minio, requests
 from botocore.client import Config
@@ -153,6 +150,5 @@ with tempfile.TemporaryDirectory() as work:
     restored=mlflow.sklearn.load_model(info.model_uri)
     assert abs(restored.predict([[2.0]])[0]-4.0)<1e-6
 print('BOTO3_MINIO_MLFLOW_ROUND_TRIPS_PASSED')
-"""
-    )
+""")
     assert "BOTO3_MINIO_MLFLOW_ROUND_TRIPS_PASSED" in output
