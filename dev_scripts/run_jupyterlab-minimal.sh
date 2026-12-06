@@ -1,7 +1,7 @@
 #!/bin/bash
 
 set -o errexit
-docker build --pull -t jupyterlab-minimal-dev-img ./serve-jupyterlab-minimal
+docker build --pull --platform linux/amd64 -t jupyterlab-minimal-dev-img ./serve-jupyterlab-minimal
 python3 -m venv venv
 source ./venv/bin/activate
 python3 -m pip install --upgrade pip

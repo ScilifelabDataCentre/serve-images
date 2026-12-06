@@ -1,3 +1,0 @@
-Bitnami containers commit d0548904c3e828850e5a77136b34f7c66f266619
-bitnami/minio/2025/debian-12
-Apache-2.0 scripts retained; published component tarballs checksum verified.

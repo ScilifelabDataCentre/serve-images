@@ -3,7 +3,7 @@ name: Serve-MLFlow workflow
 on:
   push:
     paths:
-      - "serve-mlflow/**"
+      - "serve-mlflow/legacy/**"
   # Adds ability to run this workflow manually
   workflow_dispatch:
     inputs:
@@ -31,7 +31,7 @@ jobs:
 
       - name: 'Build test image'
         run: |
-            docker build -t test-image -f ./serve-mlflow/Dockerfile.test ./serve-mlflow
+            docker build -t test-image -f ./serve-mlflow/legacy/Dockerfile.test ./serve-mlflow/legacy
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -47,8 +47,8 @@ jobs:
         env:
           IMAGE_NAME: test-image
         run: | 
-          pip install -r ./serve-mlflow/tests/requirements.txt
-          python3 -m pytest ./serve-mlflow
+          pip install -r ./serve-mlflow/legacy/tests/requirements.txt
+          python3 -m pytest ./serve-mlflow/legacy
 
   push: 
     if: | 
@@ -69,24 +69,24 @@ jobs:
 
       - name: Docker meta
         id: meta
-        uses: docker/metadata-action@v4
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/scilifelabdatacentre/serve-mlflow
           tags: |
             type=raw,value={{date 'YYMMDD-HHmm' tz='Europe/Stockholm'}}
 
       - name: 'Login to GHCR'
-        uses: docker/login-action@v1
+        uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{github.actor}}
           password: ${{secrets.GITHUB_TOKEN}}
 
       - name: Publish image to GHCR
-        uses: docker/build-push-action@v3
+        uses: docker/build-push-action@v6
         with:
-          file: ./serve-mlflow/Dockerfile
-          context: ./serve-mlflow
+          file: ./serve-mlflow/legacy/Dockerfile
+          context: ./serve-mlflow/legacy
           push: true
           build-args: version=${{ github.ref_name }}
           tags: |

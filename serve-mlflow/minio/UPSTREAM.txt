@@ -1,0 +1,3 @@
+Base: bitnamilegacy/minio:2025.6.13-debian-12-r0, digest pinned in Dockerfile.
+Retain its original Bitnami startup scripts and Apache-2.0 notices.
+Install the published MinIO 2025.10.15 and mc 2025.8.13 component bundles with checksum verification.

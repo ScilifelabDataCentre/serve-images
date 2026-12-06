@@ -13,7 +13,7 @@ This repository handles all the images for [Serve](https://github.com/Scilifelab
 The pipeline for an image goes as follows:
 1. Build image
 2. Scan for security issues
-3. If secure, run tests to make sure that the image works as expected
+3. Run tests to make sure that the image works as expected; vulnerability findings are informational
 4. If passed, push the image to GHCR
 5. Run scheduled security scans of the version of the image that is used in production by Serve. This Trivy worklow must be maintained with the current list of images.
 
@@ -60,6 +60,8 @@ serve-images
 ```
 
 
+MLflow recipes, tests and development scripts are grouped under `serve-mlflow/` in `mlflow`, `postgresql`, `minio`, `git`, `os-shell` and `legacy`. Published image names are unchanged.
+
 ## To use
 
 ### Build and run test in local development environments
@@ -71,8 +73,8 @@ $ ./dev_scripts/run_jupyterlab.sh
 ```
 
 ```
-$ chmod +x ./dev_scripts/run_mlflow.sh
-$ ./dev_scripts/run_mlflow.sh
+$ chmod +x ./serve-mlflow/dev_scripts/run_mlflow.sh
+$ ./serve-mlflow/dev_scripts/run_mlflow.sh
 ```
 
 ```

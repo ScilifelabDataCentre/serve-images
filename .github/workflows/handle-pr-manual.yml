@@ -13,6 +13,10 @@ on:
         type: choice
         options:
         - serve-jupyterlab
+        - serve-jupyterlab-minimal
+        - serve-jupyterlab-datascience
+        - serve-jupyterlab-pytorch
+        - serve-jupyterlab-tensorflow
         - serve-mlflow
         - serve-rstudio
         - serve-tensorflow
@@ -33,6 +37,7 @@ on:
 
 env:
   SERVE_IMAGE: ${{ github.event.inputs.serveImageName }}
+  IMAGE_DIR: ${{ github.event.inputs.serveImageName == 'serve-mlflow' && 'serve-mlflow/legacy' || github.event.inputs.serveImageName }}
 
 jobs:
   build-and-test:
@@ -52,7 +57,13 @@ jobs:
 
       - name: Build test image
         run: |
-            docker build -t test-image -f ./$SERVE_IMAGE/Dockerfile.test ./$SERVE_IMAGE
+          docker build --pull -t production-image "./$IMAGE_DIR"
+          if [ -f "./$IMAGE_DIR/Dockerfile.test" ]; then
+            docker build --build-arg IMAGE_NAME=production-image -t test-image \
+              -f "./$IMAGE_DIR/Dockerfile.test" "./$IMAGE_DIR"
+          else
+            docker tag production-image test-image
+          fi
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -67,8 +78,8 @@ jobs:
         env:
           IMAGE_NAME: test-image
         run: | 
-          pip install -r ./$SERVE_IMAGE/tests/requirements.txt
-          python3 -m pytest ./$SERVE_IMAGE
+          pip install -r ./$IMAGE_DIR/tests/requirements.txt
+          python3 -m pytest ./$IMAGE_DIR
 
   push: 
     if: | 
@@ -90,24 +101,24 @@ jobs:
 
       - name: Docker meta
         id: meta
-        uses: docker/metadata-action@v4
+        uses: docker/metadata-action@v6
         with:
           images: ghcr.io/scilifelabdatacentre/${{ github.event.inputs.serveImageName }}
           tags: |
             type=raw,value=pr-dev-{{date 'YYMMDD-HHmm' tz='Europe/Stockholm'}}
 
       - name: Login to GHCR
-        uses: docker/login-action@v1
+        uses: docker/login-action@v3
         with:
           registry: ghcr.io
           username: ${{github.actor}}
           password: ${{secrets.GITHUB_TOKEN}}
 
       - name: Publish image to GHCR
-        uses: docker/build-push-action@v3
+        uses: docker/build-push-action@v6
         with:
-          file: ./${{ github.event.inputs.serveImageName }}/Dockerfile
-          context: ./${{ github.event.inputs.serveImageName }}
+          file: ./${{ env.IMAGE_DIR }}/Dockerfile
+          context: ./${{ env.IMAGE_DIR }}
           push: true
           build-args: version=${{ github.ref_name }}
           tags: |
