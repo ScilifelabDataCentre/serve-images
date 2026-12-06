@@ -31,7 +31,7 @@ jobs:
 
       - name: 'Build test image'
         run: |
-            docker build -t ghcr.io/scilifelabdatacentre/serve-shinyproxy:latest ./serve-shinyproxy
+            docker build --pull -t ghcr.io/scilifelabdatacentre/serve-shinyproxy:latest ./serve-shinyproxy
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -87,6 +87,7 @@ jobs:
           file: ./serve-shinyproxy/Dockerfile
           context: ./serve-shinyproxy
           push: true
+          pull: true
           build-args: version=${{ github.ref_name }}
           tags: |
             ${{ steps.meta.outputs.tags }}

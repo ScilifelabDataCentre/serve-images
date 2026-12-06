@@ -1,61 +1,64 @@
 import os
-import requests
-import docker
 import time
 
-PORT = 8080  # Shinyproxy port
-TIMEOUT_CALL = 5  # the timeout in seconds of the client request call
+import docker
+import pytest
+import requests
 
-client = docker.from_env()
-container = client.containers.run(
-    image=os.environ["IMAGE_NAME"],
-    ports={f"{PORT}/tcp": PORT},
-    detach=True,
-)
-time.sleep(10)  # Update this somehow.
-container.reload()
+PORT = 8080
 
 
-def test_container_status():
-    """Test that the Shinyproxy container is running."""
+@pytest.fixture(scope="module")
+def container():
+    client = docker.from_env()
+    instance = client.containers.run(
+        image=os.environ["IMAGE_NAME"],
+        platform=os.environ.get("IMAGE_PLATFORM", "linux/amd64"),
+        ports={f"{PORT}/tcp": ("127.0.0.1", None)},
+        detach=True,
+        mem_limit="1g",
+    )
+    try:
+        deadline = time.monotonic() + 180
+        while time.monotonic() < deadline:
+            instance.reload()
+            if instance.status != "running":
+                pytest.fail(instance.logs().decode(errors="replace"))
+            try:
+                response = requests.get(_get_url(instance) + "/login", timeout=5)
+                if response.status_code == 200:
+                    break
+            except requests.RequestException:
+                pass
+            time.sleep(1)
+        else:
+            pytest.fail(
+                "ShinyProxy did not become ready:\n"
+                + instance.logs().decode(errors="replace")
+            )
+        yield instance
+    finally:
+        instance.remove(force=True, v=True)
+        client.close()
+
+
+def test_container_status(container):
     assert container.status == "running"
 
 
-def test_container_ports():
-    """Test of the expected container port."""
-    assert len(container.ports) == 1, "There should be 1 port"
-    assert container.ports[f"{PORT}/tcp"][0]["HostPort"] == str(PORT)
+def test_container_ports(container):
+    binding = container.ports[f"{PORT}/tcp"][0]
+    assert binding["HostIp"] == "127.0.0.1"
+    assert int(binding["HostPort"]) > 0
 
 
-def test_login():
-    url = _get_url(container) + "/login"
-    max_attempts = 50
-
-    for attempt in range(1, max_attempts + 1):
-        try:
-            print("URL is: ", url)
-            response = requests.get(url, timeout=TIMEOUT_CALL)
-            if response.status_code == 200:
-                print("Shinyproxy is up and running!")
-                assert True
-                break
-        except:
-            pass
-
-        if attempt == max_attempts:
-            RuntimeError(
-                f"Shinyproxy did not become ready after {max_attempts} attempts"
-            )
-            assert False
-
-        print(
-            f"Attempt {attempt} failed, waiting for 10 seconds before trying again..."
-        )
-        time.sleep(10)
+def test_login(container):
+    response = requests.get(_get_url(container) + "/login", timeout=5)
+    assert response.status_code == 200
+    assert "Shiny" in response.text
+    assert "_csrf" in response.text
 
 
 def _get_url(container):
-    """Gets the URL of the container."""
-    ip = container.attrs["NetworkSettings"]["Networks"]["bridge"]["IPAddress"]
-    url = "http://{}:{}".format(ip, PORT)
-    return url
+    binding = container.ports[f"{PORT}/tcp"][0]
+    return f"http://127.0.0.1:{binding['HostPort']}"
