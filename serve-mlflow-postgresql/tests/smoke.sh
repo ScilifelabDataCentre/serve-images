@@ -28,7 +28,7 @@ ready() {
     return 1
 }
 ready
-[[ "$(sql 'SHOW server_version_num')" == 170012 ]]
+[[ "$(sql 'SHOW server_version_num')" == 170005 ]]
 [[ "$(docker exec -e PGPASSWORD=isolated-admin-password "$container" \
     psql -XAt -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
     -c 'SHOW shared_preload_libraries')" == pgaudit ]]
