@@ -22,7 +22,36 @@ on:
     
 
 jobs:
+  build_and_test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@main
+      - name: Build runtime image
+        run: docker build --pull -t test-image ./serve-filemanager
+      - name: Scan HIGH vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: test-image
+          severity: HIGH
+          scanners: vuln
+          exit-code: '0'
+          timeout: 30m0s
+      - name: Fail on CRITICAL vulnerabilities
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: test-image
+          severity: CRITICAL
+          scanners: vuln
+          exit-code: '1'
+          timeout: 30m0s
+      - name: Test runtime image
+        env:
+          IMAGE_NAME: test-image
+        run: |
+          pip install -r ./serve-filemanager/tests/requirements.txt
+          python -m pytest ./serve-filemanager/tests
   push: 
+    needs: build_and_test
     if: | 
       github.ref == 'refs/heads/main' &&
       github.repository == 'scilifelabdatacentre/serve-images'
@@ -59,6 +88,7 @@ jobs:
         file: ./serve-filemanager/Dockerfile
         context: ./serve-filemanager
         push: true
+        pull: true
         build-args: version=${{ github.ref_name }}
         tags: |
             ${{ steps.meta.outputs.tags }}
