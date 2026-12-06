@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "serve-rstudio/**"
+      - ".github/workflows/serve-rstudio.yml"
   # Adds ability to run this workflow manually
   workflow_dispatch:
     inputs:
@@ -31,7 +32,7 @@ jobs:
 
       - name: 'Build test image'
         run: |
-            docker build -t ghcr.io/scilifelabdatacentre/serve-rstudio:latest ./serve-rstudio
+            docker build --pull -t ghcr.io/scilifelabdatacentre/serve-rstudio:latest ./serve-rstudio
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -40,7 +41,7 @@ jobs:
           format: 'table'
           severity: 'CRITICAL,HIGH'
           timeout: '30m0s'
-          exit-code: '0'
+          exit-code: '1'
 
       - name: 'Run tests'
         env:
@@ -87,6 +88,7 @@ jobs:
           file: ./serve-rstudio/Dockerfile
           context: ./serve-rstudio
           push: true
+          pull: true
           build-args: version=${{ github.ref_name }}
           tags: |
             ${{ steps.meta.outputs.tags }}
