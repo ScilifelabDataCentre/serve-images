@@ -1,6 +1,4 @@
-black
-requests
-docker
-pytest
-nbval
-websocket-client
+docker==7.2.0
+pytest~=9.0.3
+requests==2.34.2
+websocket-client==1.9.2

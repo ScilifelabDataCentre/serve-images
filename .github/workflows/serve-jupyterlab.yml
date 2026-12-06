@@ -31,7 +31,7 @@ jobs:
 
       - name: Build test image
         run: |
-            docker build -t test-image -f ./serve-jupyterlab/Dockerfile.test ./serve-jupyterlab
+            docker build --pull -t test-image ./serve-jupyterlab
 
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
@@ -43,12 +43,27 @@ jobs:
           timeout: '30m0s'
           exit-code: '0'
 
+      - name: Fail if CRITICAL vulnerabilities remain
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: test-image
+          format: table
+          severity: CRITICAL
+          scanners: vuln
+          timeout: 30m0s
+          exit-code: '1'
+
+      - name: Pull isolated integration fixtures
+        run: |
+          docker pull ghcr.io/mlflow/mlflow:v3.1.1
+          docker pull docker.io/bitnamilegacy/minio:2025.6.13-debian-12-r0
+
       - name: Run tests
         env:
           IMAGE_NAME: test-image
         run: | 
           pip install -r ./serve-jupyterlab/tests/requirements.txt
-          python3 -m pytest ./serve-jupyterlab
+          python3 -m pytest ./serve-jupyterlab/tests
 
   push: 
     if: | 
@@ -88,6 +103,7 @@ jobs:
           file: ./serve-jupyterlab/Dockerfile
           context: ./serve-jupyterlab
           push: true
+          pull: true
           build-args: version=${{ github.ref_name }}
           tags: |
             ${{ steps.meta.outputs.tags }}
