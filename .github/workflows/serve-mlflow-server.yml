@@ -5,102 +5,66 @@ on:
     paths:
       - "serve-mlflow/mlflow/**"
       - ".github/workflows/serve-mlflow-server.yml"
-  # Adds ability to run this workflow manually
   workflow_dispatch:
-    inputs:
-      logLevel:
-        description: 'Log level'
-        required: true
-        default: 'warning'
-        type: choice
-        options:
-        - info
-        - warning
-        - debug
-      tags:
-        description: 'Manual run'
-        required: false
-        type: boolean
 
 jobs:
-  build_and_test:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: 'Checkout GitHub Action'
-        uses: actions/checkout@main
-
-      - name: 'Build test image'
-        run: |
-            docker build --pull --platform linux/amd64 -t test-image ./serve-mlflow/mlflow
-
-      - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: 'test-image'
-          format: 'table'
-          severity: 'HIGH'
-          scanners: 'vuln'
-          timeout: '30m0s'
-          exit-code: '0'
-
-      - name: Report vulnerability findings
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: 'test-image'
-          format: 'table'
-          severity: 'CRITICAL'
-          scanners: 'vuln'
-          timeout: '30m0s'
-          exit-code: '0'
-
-      - name: 'Run tests'
-        env:
-          IMAGE_NAME: test-image
-        run: |
-          bash ./serve-mlflow/mlflow/tests/smoke.sh
-
-  push:
-    if: |
-      github.ref == 'refs/heads/main' &&
-      github.repository == 'scilifelabdatacentre/serve-images'
-    needs: build_and_test
+  build_test_publish:
     runs-on: ubuntu-latest
     concurrency:
-      group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}'
+      group: '${{ github.workflow }} @ ${{ github.ref }}'
       cancel-in-progress: true
     permissions:
       contents: read
       packages: write
-
     steps:
-      - name: 'Checkout github action'
-        uses: actions/checkout@main
+      - uses: actions/checkout@v7.0.1
 
-      - name: Docker meta
+      - name: Build the candidate
+        run: |
+          docker build --pull --platform linux/amd64 \
+            --label "org.opencontainers.image.source=https://github.com/${{ github.repository }}" \
+            -t test-image ./serve-mlflow/mlflow
+
+      - name: Report vulnerability findings
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: test-image
+          scanners: vuln
+          format: table
+          severity: HIGH,CRITICAL
+          timeout: 30m0s
+          exit-code: '0'
+
+      - name: Test MLflow startup, authentication and dependencies
+        env:
+          IMAGE_NAME: test-image
+        run: bash ./serve-mlflow/mlflow/tests/smoke.sh
+
+      - name: Image tags
+        if: github.ref == 'refs/heads/main' && github.repository == 'scilifelabdatacentre/serve-images'
         id: meta
         uses: docker/metadata-action@v6.2.0
         with:
           images: ghcr.io/scilifelabdatacentre/serve-mlflow-server
           tags: |
             type=raw,value={{date 'YYMMDD-HHmm' tz='Europe/Stockholm'}}
+            type=raw,value=latest
 
-      - name: 'Login to GHCR'
+      - name: Log in to GHCR
+        if: github.ref == 'refs/heads/main' && github.repository == 'scilifelabdatacentre/serve-images'
         uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
-          username: ${{github.actor}}
-          password: ${{secrets.GITHUB_TOKEN}}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Publish image to GHCR
-        uses: docker/build-push-action@v7.4.0
-        with:
-          file: ./serve-mlflow/mlflow/Dockerfile
-          context: ./serve-mlflow/mlflow
-          push: true
-          pull: true
-          build-args: version=${{ github.ref_name }}
-          tags: |
-            ${{ steps.meta.outputs.tags }}
-            ghcr.io/scilifelabdatacentre/serve-mlflow-server:latest
-          labels: ${{ steps.meta.outputs.labels }}
+      - name: Publish the exact tested image
+        if: github.ref == 'refs/heads/main' && github.repository == 'scilifelabdatacentre/serve-images'
+        env:
+          PUBLISH_TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          while IFS= read -r tag; do
+            [[ -n "$tag" ]] || continue
+            docker tag test-image "$tag"
+            docker push "$tag"
+          done <<< "$PUBLISH_TAGS"

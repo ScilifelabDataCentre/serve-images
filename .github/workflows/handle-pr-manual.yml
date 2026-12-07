@@ -51,7 +51,7 @@ jobs:
         run: echo selected serve image is $SERVE_IMAGE
 
       - name: Checkout branch pr-dev
-        uses: actions/checkout@main
+        uses: actions/checkout@v7.0.1
         with:
           ref: 'pr-dev'
 
@@ -65,7 +65,7 @@ jobs:
             docker tag production-image test-image
           fi
       - name: Run Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: 'test-image'
           format: 'table'
@@ -95,7 +95,7 @@ jobs:
       
     steps:
       - name: Checkout github action
-        uses: actions/checkout@main
+        uses: actions/checkout@v7.0.1
         with:
           ref: 'pr-dev'
 

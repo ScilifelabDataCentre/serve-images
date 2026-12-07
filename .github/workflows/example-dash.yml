@@ -36,7 +36,7 @@ jobs:
     
     steps:
     - name: 'Checkout github action'
-      uses: actions/checkout@main
+      uses: actions/checkout@v7.0.1
 
     - name: Docker meta
       id: meta

@@ -17,7 +17,7 @@ jobs:
       contents: read
       packages: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/checkout@v7.0.1
 
       - name: Build the candidate
         run: docker build --pull --no-cache --platform linux/amd64 -t test-image ./serve-mlflow/postgresql
@@ -28,7 +28,7 @@ jobs:
         run: bash ./serve-mlflow/postgresql/tests/smoke.sh
 
       - name: Scan for high and critical vulnerabilities
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: test-image
           scanners: vuln
@@ -40,7 +40,7 @@ jobs:
       - name: Image tags
         if: github.ref == 'refs/heads/main' && github.repository == 'scilifelabdatacentre/serve-images'
         id: meta
-        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        uses: docker/metadata-action@v6.2.0
         with:
           images: ghcr.io/scilifelabdatacentre/serve-mlflow-postgresql
           tags: |
@@ -49,7 +49,7 @@ jobs:
 
       - name: Log in to GHCR
         if: github.ref == 'refs/heads/main' && github.repository == 'scilifelabdatacentre/serve-images'
-        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}

@@ -2,7 +2,7 @@
 
 set -o errexit
 
-docker build --pull -t rstudio-dev-img ./serve-rstudio
+docker build --pull --platform linux/amd64 -t rstudio-dev-img ./serve-rstudio
 python3 -m venv venv
 source ./venv/bin/activate
 python3 -m pip install --upgrade pip

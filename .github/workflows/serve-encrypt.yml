@@ -25,11 +25,11 @@ jobs:
   build_and_test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@main
+      - uses: actions/checkout@v7.0.1
       - name: Build runtime image
         run: docker build --pull -t test-image ./serve-encrypt
       - name: Scan HIGH vulnerabilities
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: test-image
           severity: HIGH
@@ -37,7 +37,7 @@ jobs:
           exit-code: '0'
           timeout: 30m0s
       - name: Report CRITICAL vulnerabilities
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: test-image
           severity: CRITICAL
@@ -69,7 +69,7 @@ jobs:
       
     steps:
       - name: 'Checkout github action'
-        uses: actions/checkout@main
+        uses: actions/checkout@v7.0.1
 
       - name: Docker meta
         id: meta
