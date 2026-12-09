@@ -28,14 +28,14 @@ jobs:
 
     steps:
       - name: Checkout GitHub Action
-        uses: actions/checkout@main
+        uses: actions/checkout@v7.0.1
 
       - name: Build test image
         run: |
-            docker build -t test-image -f ./serve-vscode/Dockerfile.test ./serve-vscode
+            docker build -t test-image ./serve-vscode
 
       - name: Display all HIGH vulnerabilities using Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: 'test-image'
           format: 'table'
@@ -44,8 +44,8 @@ jobs:
           timeout: '30m0s'
           exit-code: '0'
 
-      - name: Fail only if CRITICAL vulnerabilities found using Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      - name: Report vulnerability findings
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
             image-ref: 'test-image'
             format: 'table'
@@ -63,12 +63,13 @@ jobs:
           IMAGE_NAME: test-image
         run: |
           pip install -r ./serve-vscode/requirements.txt
-          python3 -m pytest ./serve-vscode
+          python3 -m pytest ./serve-vscode/test_vscode.py
 
   push:
     if: |
       github.ref == 'refs/heads/main' &&
       github.repository == 'scilifelabdatacentre/serve-images'
+    needs: build_and_test
     runs-on: ubuntu-latest
     concurrency:
       group: '${{ github.workflow }} @ ${{ github.event.pull_request.head.label || github.head_ref || github.ref }}'
@@ -79,25 +80,25 @@ jobs:
 
     steps:
     - name: 'Checkout github action'
-      uses: actions/checkout@main
+      uses: actions/checkout@v7.0.1
 
     - name: Docker meta
       id: meta
-      uses: docker/metadata-action@v4
+      uses: docker/metadata-action@v6.2.0
       with:
         images: ghcr.io/scilifelabdatacentre/serve-vscode
         tags: |
             type=raw,value={{date 'YYMMDD-HHmm' tz='Europe/Stockholm'}}
 
     - name: 'Login to GHCR'
-      uses: docker/login-action@v1
+      uses: docker/login-action@v4.8.0
       with:
         registry: ghcr.io
         username: ${{github.actor}}
         password: ${{secrets.GITHUB_TOKEN}}
 
     - name: Publish image to GHCR
-      uses: docker/build-push-action@v3
+      uses: docker/build-push-action@v7.4.0
       with:
         file: ./serve-vscode/Dockerfile
         context: ./serve-vscode

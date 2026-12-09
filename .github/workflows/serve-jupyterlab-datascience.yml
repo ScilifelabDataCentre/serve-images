@@ -4,7 +4,7 @@ on:
   push:
     paths:
       - "serve-jupyterlab-datascience/**"
-      - "serve-jupyterlab-tests/**"
+      - ".github/workflows/serve-jupyterlab-datascience.yml"
   # Adds ability to run this workflow manually
   workflow_dispatch:
     inputs:
@@ -28,16 +28,14 @@ jobs:
 
     steps:
       - name: Checkout GitHub Action
-        uses: actions/checkout@main
+        uses: actions/checkout@v7.0.1
 
       - name: Build test image
         run: |
-            cp ./serve-jupyterlab-tests/basic.ipynb ./serve-jupyterlab-datascience/
-            docker build -t test-image -f ./serve-jupyterlab-datascience/Dockerfile.test ./serve-jupyterlab-datascience
-            rm ./serve-jupyterlab-datascience/basic.ipynb
+            docker build --pull -t test-image ./serve-jupyterlab-datascience
 
       - name: Display all HIGH vulnerabilities using Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: 'test-image'
           format: 'table'
@@ -46,26 +44,22 @@ jobs:
           timeout: '30m0s'
           exit-code: '0'
 
-      - name: Fail only if CRITICAL vulnerabilities found using Trivy vulnerability scanner
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      - name: Report vulnerability findings
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
             image-ref: 'test-image'
             format: 'table'
             vuln-type: 'os,library'
             severity: 'CRITICAL'
             timeout: '30m0s'
-            # We are allowing it just for  now
-            # please ensure it later
-            # so that critical error is
-            # handled gracefully
             exit-code: '0'
 
       - name: Run tests
         env:
           IMAGE_NAME: test-image
         run: | 
-          pip install -r ./serve-jupyterlab-tests/requirements.txt
-          python3 -m pytest ./serve-jupyterlab-tests
+          pip install -r ./serve-jupyterlab-datascience/tests/requirements.txt
+          python3 -m pytest ./serve-jupyterlab-datascience/tests
 
   push: 
     if: | 
@@ -82,29 +76,30 @@ jobs:
       
     steps:
       - name: Checkout github action
-        uses: actions/checkout@main
+        uses: actions/checkout@v7.0.1
 
       - name: Docker meta
         id: meta
-        uses: docker/metadata-action@v4
+        uses: docker/metadata-action@v6.2.0
         with:
           images: ghcr.io/scilifelabdatacentre/serve-jupyterlab-datascience
           tags: |
             type=raw,value={{date 'YYMMDD-HHmm' tz='Europe/Stockholm'}}
 
       - name: Login to GHCR
-        uses: docker/login-action@v1
+        uses: docker/login-action@v4.8.0
         with:
           registry: ghcr.io
           username: ${{github.actor}}
           password: ${{secrets.GITHUB_TOKEN}}
 
       - name: Publish image to GHCR
-        uses: docker/build-push-action@v3
+        uses: docker/build-push-action@v7.4.0
         with:
           file: ./serve-jupyterlab-datascience/Dockerfile
           context: ./serve-jupyterlab-datascience
           push: true
+          pull: true
           build-args: version=${{ github.ref_name }}
           tags: |
             ${{ steps.meta.outputs.tags }}

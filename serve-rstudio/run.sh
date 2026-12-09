@@ -1,14 +1,13 @@
 #!/bin/bash
-# using rstudio with non-root and `--auth-none=1` inexplicably requires USER to be set
-echo -e "password123\n${PASSWORD}\n${PASSWORD}" | passwd
+set -euo pipefail
 
-echo "Starting RStudio Server..."
-
+# Serve provides authentication at the gateway; RStudio runs as the workspace user.
 exec /usr/lib/rstudio-server/bin/rserver \
   --server-daemonize=0 \
-  --server-working-dir=${HOME} \
-  --server-user=${USER} \
+  --server-working-dir="${HOME}" \
+  --server-user="${USER}" \
   --www-address=0.0.0.0 \
   --www-port=8787 \
-  --auth-none=${DISABLE_AUTH} \
-  --rsession-which-r=$(which R)
+  --auth-none="${DISABLE_AUTH}" \
+  --rsession-which-r="$(command -v R)" \
+  "$@"

@@ -1,5 +1,6 @@
 # Trivy scans of published images
 # ---------------------------------
+# Keep this matrix in step with the images published with a :latest tag.
 name: Trivy scans of published images
 
 on:
@@ -7,101 +8,59 @@ on:
     # Runs "At 4:30 UTC time daily Monday to Friday"
     - cron: "30 4 * * 1-5"
   workflow_dispatch:
-    inputs:
-      logLevel:
-        description: 'Log level'
-        required: true
-        default: 'warning'
-        type: choice
-        options:
-        - info
-        - warning
-        - debug
-      tags:
-        description: 'Manual run'
-        required: false
-        type: boolean
 
 jobs:
   scan:
+    name: Scan ${{ matrix.image }}
+    runs-on: ubuntu-latest
     permissions:
       contents: read
       security-events: write # for github/codeql-action/upload-sarif to upload SARIF results
-
-    name: Checks
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Existing categories are kept so Security tab history carries over.
+          - { image: serve-jupyterlab, category: trivy-jupyter-lab }
+          - { image: serve-rstudio, category: trivy-rstudio }
+          - { image: serve-torchserve, category: trivy-torchserver }
+          - { image: serve-mlflow, category: trivy-mlflow-image }
+          - { image: serve-jupyterlab-minimal, category: trivy-jupyterlab-minimal }
+          - { image: serve-jupyterlab-datascience, category: trivy-jupyterlab-datascience }
+          - { image: serve-jupyterlab-pytorch, category: trivy-jupyterlab-pytorch }
+          - { image: serve-jupyterlab-tensorflow, category: trivy-jupyterlab-tensorflow }
+          - { image: serve-tensorflow, category: trivy-tensorflow }
+          - { image: serve-python, category: trivy-python }
+          - { image: serve-vscode, category: trivy-vscode }
+          - { image: serve-shinyproxy, category: trivy-shinyproxy }
+          - { image: serve-filemanager, category: trivy-filemanager }
+          - { image: serve-encrypt, category: trivy-encrypt }
+          - { image: serve-mlflow-server, category: trivy-mlflow-server }
+          - { image: serve-mlflow-postgresql, category: trivy-mlflow-postgresql }
+          - { image: serve-mlflow-minio, category: trivy-mlflow-minio }
+          - { image: serve-git, category: trivy-git }
+          - { image: serve-os-shell, category: trivy-os-shell }
+          - { image: serve-redis, category: trivy-redis }
+          - { image: serve-rabbitmq, category: trivy-rabbitmq }
+          - { image: serve-studio-postgresql, category: trivy-studio-postgresql }
+          - { image: serve-reloader, category: trivy-reloader }
+          - { image: serve-busybox, category: trivy-busybox }
+          - { image: serve-error-pages, category: trivy-error-pages }
     steps:
-      - name: Run Trivy vulnerability scanner on serve-jupyterlab:latest
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+      - name: Run Trivy vulnerability scanner on ${{ matrix.image }}:latest
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
-          image-ref: "ghcr.io/scilifelabdatacentre/serve-jupyterlab:latest"
+          image-ref: "ghcr.io/scilifelabdatacentre/${{ matrix.image }}:latest"
           format: "sarif"
-          output: "trivy-results-jupyterlab-latest.sarif"
+          output: "trivy-results-${{ matrix.image }}.sarif"
           severity: "CRITICAL,HIGH"
           scanners: 'vuln'
           timeout: '30m0s'
           exit-code: '0'
 
-      - name: Upload Trivy scan results to GitHub Security tab for jupyter-lab
-        uses: github/codeql-action/upload-sarif@v2
+      - name: Upload Trivy scan results to GitHub Security tab
+        uses: github/codeql-action/upload-sarif@v4.39.5
         with:
-          sarif_file: "trivy-results-jupyterlab-latest.sarif"
+          sarif_file: "trivy-results-${{ matrix.image }}.sarif"
           # assigns a category for results in the SARIF file
-          category: trivy-jupyter-lab
-
-
-      - name: Run Trivy vulnerability scanner on serve-rstudio:latest
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: "ghcr.io/scilifelabdatacentre/serve-rstudio:latest"
-          format: "sarif"
-          output: "trivy-results-rstudio-latest.sarif"
-          severity: "CRITICAL,HIGH"
-          scanners: 'vuln'
-          timeout: '30m0s'
-          exit-code: '0'
-
-      - name: Upload Trivy scan results to GitHub Security tab for rstudio
-        uses: github/codeql-action/upload-sarif@v2
-        with:
-          sarif_file: "trivy-results-rstudio-latest.sarif"
-          # assigns a category for results in the SARIF file
-          category: trivy-rstudio
-
-
-      - name: Run Trivy vulnerability scanner on serve-torchserve:latest
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: "ghcr.io/scilifelabdatacentre/serve-torchserve:latest"
-          format: "sarif"
-          output: "trivy-results-torchserve-latest.sarif"
-          severity: "CRITICAL,HIGH"
-          scanners: 'vuln'
-          timeout: '30m0s'
-          exit-code: '0'
-
-      - name: Upload Trivy scan results to GitHub Security tab for torchserver
-        uses: github/codeql-action/upload-sarif@v2
-        with:
-          sarif_file: "trivy-results-torchserve-latest.sarif"
-          # assigns a category for results in the SARIF file
-          category: trivy-torchserver
-
-
-      - name: Run Trivy vulnerability scanner on serve-mlflow:latest
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: "ghcr.io/scilifelabdatacentre/serve-mlflow:latest"
-          format: "sarif"
-          output: "trivy-results-mlflow-image-latest.sarif"
-          severity: "CRITICAL,HIGH"
-          scanners: 'vuln'
-          timeout: '30m0s'
-          exit-code: '0'
-
-      - name: Upload Trivy scan results to GitHub Security tab for mlflow
-        uses: github/codeql-action/upload-sarif@v2
-        with:
-          sarif_file: "trivy-results-mlflow-image-latest.sarif"
-          # assigns a category for results in the SARIF file
-          category: trivy-mlflow-image
+          category: ${{ matrix.category }}

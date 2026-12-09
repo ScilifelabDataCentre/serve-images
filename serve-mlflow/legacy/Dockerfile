@@ -32,9 +32,9 @@ RUN useradd -m $USER \
     && mkdir -p $HOME/mlruns \
     && chown -R $USER:$USER $HOME/mlruns
 
-RUN pip install --upgrade --no-cache-dir pip setuptools \
-    && pip install --no-cache-dir mlflow boto3 virtualenv \
-    && pip install --no-cache-dir --upgrade numba
+RUN python3 -m pip install --upgrade --no-cache-dir pip setuptools \
+    && python3 -m pip install --no-cache-dir mlflow boto3 virtualenv \
+    && python3 -m pip install --no-cache-dir --upgrade numba
 
 WORKDIR $HOME 
 USER $USER
@@ -44,5 +44,3 @@ SHELL ["/bin/bash", "-o", "pipefail", "-c"]
 RUN curl https://pyenv.run | bash
 ENV PYENV_ROOT $HOME/.pyenv
 ENV PATH $PYENV_ROOT/shims:$PYENV_ROOT/bin:$PATH
-
-COPY tests/mlrun_example.py mlrun_example.py

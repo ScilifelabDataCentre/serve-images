@@ -1,99 +1,66 @@
-FROM ubuntu:20.04 AS base
+FROM rockylinux/rockylinux:10@sha256:d24beedc58f79b9e0e9289fedaa4fcbcbe692b1438883a86f177fd7c51053ca8
 
-ARG RSTUDIO_ARCH="amd64"
-ARG RSTUDIO_VERSION=2024.12.1+563
+ARG TARGETARCH
+ARG R_VERSION=4.6.2
+ARG R_SHA256=12c3dc43e1ac5635ca513a25871b688a60678ad80f59f6898a463477ba80e769
+ARG RSTUDIO_VERSION=2026.11.1-204
+ARG RSTUDIO_SHA256=fcaca650f9f1e7800da152ef146798fd7f5b35a0f55109b5a1f5dd2028f6227e
+ARG BIOCONDUCTOR_VERSION=3.23
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+LABEL org.opencontainers.image.source=https://github.com/scilifelabdatacentre/serve-images
+ENV LANG=en_US.UTF-8 LANGUAGE=en_US.UTF-8 LC_ALL=en_US.UTF-8 TZ=Etc/UTC
 
-# Set locale configs
-ENV LANG=en_US.UTF-8
-ENV LANGUAGE=en_US.UTF-8
-ENV LC_ALL=en_US.UTF-8
+# Retain the standard compiler toolchain and development headers for R packages.
+# hadolint ignore=DL3041
+RUN test "${TARGETARCH}" = amd64 \
+    && dnf upgrade --refresh --assumeyes \
+    && dnf install --assumeyes dnf-plugins-core epel-release \
+    && dnf config-manager --set-enabled crb \
+    && dnf install --assumeyes \
+        ca-certificates curl glibc-langpack-en shadow-utils \
+        gcc gcc-c++ gcc-gfortran make glibc-devel kernel-headers \
+        clang-devel libcurl-devel openssl-devel libxml2-devel glpk-devel \
+        fontconfig-devel freetype-devel harfbuzz-devel fribidi-devel \
+        libpng-devel libtiff-devel libjpeg-turbo-devel libpq unixODBC-devel libXt \
+        pcre2-devel xz-devel bzip2-devel zlib-devel libicu-devel \
+        psmisc procps-ng findutils git \
+    && dnf clean all
 
-# Install system dependencies
-RUN export DEBIAN_FRONTEND=noninteractive \
-    && apt-get -yq update \
-    && apt-get -yq install --no-install-recommends \
-      curl \
-      dpkg-sig \
-      libpq5 \
-      psmisc \
-      sudo \
-      lsb-release \
-      libclang-dev \
-      locales \
-      ca-certificates \
-      libxml2 \
-      libodbc1 \
-      libglpk-dev \
-      gdebi-core \
-      libssl-dev \
-      pandoc \
-      pandoc-citeproc \
-    && echo "en_US.UTF-8 UTF-8" > /etc/locale.gen \
-    && locale-gen \
-    && rm -rf /var/lib/apt/lists/*
+# Install pinned official R and RStudio binaries; no custom tool builds.
+# hadolint ignore=DL3041,SC2016
+RUN curl -fsSL --retry 3 "https://cdn.posit.co/r/rhel-10/pkgs/R-${R_VERSION}-1-1.x86_64.rpm" -o /tmp/R.rpm \
+    && echo "${R_SHA256}  /tmp/R.rpm" | sha256sum -c - \
+    && curl -fsSL --retry 3 "https://download2.rstudio.org/server/rhel9/x86_64/rstudio-server-rhel-${RSTUDIO_VERSION}-x86_64.rpm" -o /tmp/rstudio-server.rpm \
+    && echo "${RSTUDIO_SHA256}  /tmp/rstudio-server.rpm" | sha256sum -c - \
+    && dnf install --assumeyes /tmp/R.rpm /tmp/rstudio-server.rpm \
+    && dnf clean all \
+    && rm -f /tmp/R.rpm /tmp/rstudio-server.rpm \
+    && ln -s "/opt/R/${R_VERSION}/bin/R" /usr/local/bin/R \
+    && ln -s "/opt/R/${R_VERSION}/bin/Rscript" /usr/local/bin/Rscript \
+    && ln -s /usr/lib/rstudio-server/bin/quarto/bin/tools/x86_64/pandoc /usr/local/bin/pandoc \
+    && printf 'lock-type=advisory\n' > /etc/rstudio/file-locks \
+    && printf 'www-frame-origin=same\n' >> /etc/rstudio/rserver.conf \
+    && R_HOME="$(/usr/local/bin/R RHOME)" \
+    && printf 'TZ=Etc/UTC\n' >> "${R_HOME}/etc/Renviron.site" \
+    && printf '%s\n' 'options(repos=c(CRAN="https://packagemanager.posit.co/cran/__linux__/rhel10/latest"))' \
+        'options(HTTPUserAgent=sprintf("R/%s R (%s)", getRversion(), paste(getRversion(), R.version$platform, R.version$arch, R.version$os)))' \
+        >> "${R_HOME}/etc/Rprofile.site"
 
-# INSTALL R
-RUN curl -fsSL https://cloud.r-project.org/bin/linux/ubuntu/marutter_pubkey.asc \
-      -o /etc/apt/trusted.gpg.d/cran_ubuntu_key.asc \
-    && echo 'deb https://cloud.r-project.org/bin/linux/ubuntu focal-cran40/' >> /etc/apt/sources.list \
-    && apt-get -yq update \
-    && apt-get -yq install --no-install-recommends \
-      r-base \
-      r-base-dev \
-    && apt-get clean \
-    && rm -rf /var/lib/apt/lists/* \
-    && apt-get autoremove -yq && apt-get autoclean -yq
+# Use released R packages and verify each requested installation.
+RUN BIOC_VERSION="${BIOCONDUCTOR_VERSION}" Rscript -e 'install.packages(c("tidyverse", "BiocManager")); stopifnot(requireNamespace("tidyverse", quietly=TRUE), requireNamespace("BiocManager", quietly=TRUE)); BiocManager::install(version=Sys.getenv("BIOC_VERSION"), ask=FALSE, update=FALSE); stopifnot(requireNamespace("BiocVersion", quietly=TRUE), as.character(BiocManager::version()) == Sys.getenv("BIOC_VERSION"))'
 
-# INSTALL RStudio Server
-RUN curl -sL "https://download2.rstudio.org/server/focal/${RSTUDIO_ARCH}/rstudio-server-${RSTUDIO_VERSION//+/-}-${RSTUDIO_ARCH}.deb" -o /tmp/rstudio-server.deb \
- && gpg --keyserver keyserver.ubuntu.com --recv-keys 19F92D60 \
- && dpkg-sig --verify /tmp/rstudio-server.deb \
- && dpkg -i /tmp/rstudio-server.deb \
- && rm -f /tmp/rstudio-server.deb \
- && echo "lock-type=advisory" > /etc/rstudio/file-locks \
- && echo "www-frame-origin=same" >> /etc/rstudio/rserver.conf
+# Match Serve's workspace identity and mounted storage paths.
+ENV USER=jovyan GROUP=jovyan DISABLE_AUTH=1 HOME=/home/jovyan
+RUN groupadd --gid 1000 jovyan \
+    && useradd --uid 1000 --gid 1000 --create-home --shell /bin/bash jovyan \
+    && mkdir -p /var/run/rstudio-server /var/lib/rstudio-server /var/log/rstudio-server \
+    && chown -R 1000:1000 /home/jovyan /etc/rstudio /var/run/rstudio-server /var/lib/rstudio-server /var/log/rstudio-server
 
-# INSTALL Tidyverse
-RUN R -e "install.packages('tidyverse', repos='https://cloud.r-project.org')"
-
-# INSTALL Bioconductor
-RUN R -e "install.packages('BiocManager', repos='https://cloud.r-project.org')" \
-    && R -e "BiocManager::install()"
-
-# Common environment variables
-ENV USER=jovyan
-ENV GROUP=users
-ENV PASSWORD=default
-ENV DISABLE_AUTH=1
-ENV UID=1000
-ENV HOME=/home/$USER
-ENV R_HOME=usr/lib/R
-
-RUN useradd -s /bin/bash -N -u ${UID} -l ${USER} \
-    && mkdir -p ${HOME} \
-    && echo "${USER}:password123" | chpasswd \
-    && chown -R ${USER}:${GROUP} ${HOME} \
-    && chown -R ${USER}:${GROUP} /etc/rstudio/ \
-    && chown -R ${USER}:${GROUP} /var/run/rstudio-server/ \
-    && chown -R ${USER}:${GROUP} /usr/lib/rstudio-server/ \
-    && chown -R ${USER}:${GROUP} /var/lib/rstudio-server/
-
-# R needs TZ set
-RUN echo "TZ=Etc/UTC" >> ${R_HOME}/etc/Renviron.site
-
-# Set default CRAN repo to RSPM (it has pre-compiled R packages, increasing user install speed)
-RUN echo "options(repos=c(CRAN=\"https://packagemanager.rstudio.com/all/__linux__/focal/latest\"))" >>  ${R_HOME}/etc/Rprofile.site \
-    && echo "options(HTTPUserAgent=sprintf(\"R/%s R (%s)\", getRversion(), paste(getRversion(), R.version\$platform, R.version\$arch, R.version\$os)))" >> ${R_HOME}/etc/Rprofile.site
-
-
-WORKDIR $HOME
-
-COPY run.sh /etc/run.sh
-RUN chmod +x /etc/run.sh
-
-USER ${USER}
+WORKDIR /home/jovyan
+COPY --chmod=0755 run.sh /etc/run.sh
+USER 1000:1000
+# Make the default personal library available for unprivileged package installs.
+RUN Rscript -e 'lib <- Sys.getenv("R_LIBS_USER"); stopifnot(nzchar(lib)); dir.create(lib, recursive=TRUE, showWarnings=FALSE); stopifnot(file.access(lib, 2) == 0)'
 EXPOSE 8787
-
 ENTRYPOINT ["/etc/run.sh"]

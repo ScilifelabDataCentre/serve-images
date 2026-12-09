@@ -8,7 +8,7 @@ jobs:
     env:
       HADOLINT_RECURSIVE: "true"
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v7.0.1
       - uses: hadolint/hadolint-action@v3.1.0
         with:
           dockerfile: "Dockerfile*"

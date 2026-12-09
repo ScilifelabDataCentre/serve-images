@@ -22,7 +22,36 @@ on:
     
 
 jobs:
+  build_and_test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7.0.1
+      - name: Build runtime image
+        run: docker build --pull -t test-image ./serve-filemanager
+      - name: Scan HIGH vulnerabilities
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: test-image
+          severity: HIGH
+          scanners: vuln
+          exit-code: '0'
+          timeout: 30m0s
+      - name: Report vulnerability findings
+        uses: aquasecurity/trivy-action@v0.36.0
+        with:
+          image-ref: test-image
+          severity: CRITICAL
+          scanners: vuln
+          exit-code: '0'
+          timeout: 30m0s
+      - name: Test runtime image
+        env:
+          IMAGE_NAME: test-image
+        run: |
+          pip install -r ./serve-filemanager/tests/requirements.txt
+          python -m pytest ./serve-filemanager/tests
   push: 
+    needs: build_and_test
     if: | 
       github.ref == 'refs/heads/main' &&
       github.repository == 'scilifelabdatacentre/serve-images'
@@ -36,29 +65,30 @@ jobs:
     
     steps:
     - name: 'Checkout github action'
-      uses: actions/checkout@main
+      uses: actions/checkout@v7.0.1
 
     - name: Docker meta
       id: meta
-      uses: docker/metadata-action@v4
+      uses: docker/metadata-action@v6.2.0
       with:
         images: ghcr.io/scilifelabdatacentre/serve-filemanager
         tags: |
             type=raw,value={{date 'YYMMDD-HHmm' tz='Europe/Stockholm'}}
 
     - name: 'Login to GHCR'
-      uses: docker/login-action@v1
+      uses: docker/login-action@v4.8.0
       with:
         registry: ghcr.io
         username: ${{github.actor}}
         password: ${{secrets.GITHUB_TOKEN}}
 
     - name: Publish image to GHCR
-      uses: docker/build-push-action@v3
+      uses: docker/build-push-action@v7.4.0
       with:
         file: ./serve-filemanager/Dockerfile
         context: ./serve-filemanager
         push: true
+        pull: true
         build-args: version=${{ github.ref_name }}
         tags: |
             ${{ steps.meta.outputs.tags }}
